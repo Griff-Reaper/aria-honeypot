@@ -16,6 +16,22 @@ from session_manager import SessionManager
 from threat_classifier import ThreatClassifier
 from profile_builder import ProfileBuilder
 from correlation_engine import CorrelationEngine
+import httpx
+import asyncio
+
+NEXUS_URL = "http://localhost:8000"
+
+async def push_to_nexus_async(payload: dict):
+    """Fire and forget — Nexus offline never affects ARIA"""
+    try:
+        async with httpx.AsyncClient() as client:
+            await client.post(
+                f"{NEXUS_URL}/honeypot/ingest",
+                json=payload,
+                timeout=5.0
+            )
+    except Exception:
+        pass
 
 app = FastAPI(title="ARIA Honeypot", version="2.0.0")
 
@@ -249,6 +265,9 @@ async def push_to_nexus(data: NexusPushRequest):
             if h.get("role") in ("user", "aria")
         ]
     }
+    
+    asyncio.create_task(push_to_nexus_async(payload))
+    return {"status": "push_queued", "session_id": data.session_id}
 
     try:
         async with httpx.AsyncClient() as client:
